@@ -87,30 +87,76 @@ Simple component accepting optional `message` prop (default: "Loading..."). Used
 **Files:**
 - `client/src/App.tsx`
 
+**Verify:** No tests cover this task yet.
+
 **2. Layout**
 **What:** Wrapper component rendering Header and Outlet for nested routes.
 **Files:**
 - `client/src/components/layout/Layout.tsx`
+
+**Verify:** No tests cover this task yet.
 
 **3. Header**
 **What:** Auth-aware navigation with conditional links, mobile hamburger menu with overlay, greeting display, and logout button.
 **Files:**
 - `client/src/components/layout/Header.tsx`
 
+**Verify:** `(cd client && npx jest src/components/layout/__tests__/Header.spec.tsx)`
+
 **4. Home Page**
 **What:** Static landing page with hero section (logo, tagline, CTAs) and features section (three value propositions).
 **Files:**
 - `client/src/pages/Home.tsx`
+
+**Verify:** `(cd client && npx jest src/pages/__tests__/Home.spec.tsx)`
 
 **5. Dashboard Page**
 **What:** Aggregation hub fetching profile, latest recommendation, and recent practice logs, displaying three summary cards with stats and links to detail pages.
 **Files:**
 - `client/src/pages/Dashboard.tsx`
 
+**Verify:** `(cd client && npx jest src/pages/__tests__/Dashboard.spec.tsx)`
+
 **6. Loading Component**
 **What:** Reusable loading indicator accepting optional message prop.
 **Files:**
 - `client/src/components/common/Loading.tsx`
+
+**Verify:** No tests cover this task yet.
+
+## Validation
+
+End-to-end verification that the app shell, navigation, and dashboard aggregation work after all tasks are complete.
+
+### Automated checks
+
+- **Client full suite:** `(cd client && npm test)`
+- **Client UI-layout-specific:**
+  - `npx jest src/components/layout/__tests__/Header.spec.tsx` — auth-aware link rendering, logo target, mobile menu toggle, greeting, logout.
+  - `npx jest src/pages/__tests__/Home.spec.tsx` — hero CTAs route to `/register` and `/login`, features section renders three items.
+  - `npx jest src/pages/__tests__/Dashboard.spec.tsx` — parallel fetches, three cards (profile / recommendations / practice log), graceful handling when profile or recommendation is missing, week-stats calculation, navigation links to detail pages.
+  - `npx jest src/components/guards/__tests__/PrivateRoute.spec.tsx` — also referenced here because the route shell depends on it (primarily owned by `jwt-auth-spec.md`).
+- **Server:** No server changes required for this spec.
+
+### Manual checks (UI)
+
+1. **Public landing:** Open `/` in an incognito tab → Home renders, header shows Login + Register links only, logo links to `/`.
+2. **Hero CTAs:** Click "Get Started" → `/register`. Click "Login" → `/login`.
+3. **Authenticated header:** Log in → header swaps to Dashboard / Profile / Recommendations / Practice Log links, greeting shows `Hello, {name}`, logout button visible, logo now links to `/dashboard`.
+4. **Mobile responsiveness:** Resize the viewport below the breakpoint → hamburger appears. Tap hamburger → overlay opens with the same nav links + mobile greeting. Tap outside or a link → overlay closes.
+5. **Logout:** Click logout → AuthContext clears state, header returns to Login + Register, redirected to `/`.
+6. **Dashboard happy path:** With profile, recommendation, and ≥1 practice log present → all three cards render with their summaries; "weekly minutes" and "sessions this week" reflect recent logs.
+7. **Dashboard partial state — no profile:** Brand-new user (no profile yet) → Profile card shows an empty/CTA state; Recommendations card shows the empty state; Practice Log card still works.
+8. **Dashboard partial state — no recommendation:** Profile exists but no recommendation generated → Recommendations card shows an empty/CTA state; no `<ErrorMessage />` (silent failure per `error-handling-spec.md`).
+9. **Card links:** Click each card → navigates to `/profile`, `/recommendations`, `/practice-log` respectively.
+10. **PrivateRoute guard:** Open `/dashboard` in a fresh incognito tab → redirected to `/login` without flashing the dashboard.
+11. **Loading states:** Throttle network → each page shows the `<Loading />` component during initial fetches.
+12. **Outdated banner on Dashboard recommendations card:** With an outdated recommendation (profile.updatedAt > recommendation.createdAt), the Dashboard card surfaces the warning consistent with `recommendations-spec.md`.
+
+### Cross-feature dependencies
+
+- `PrivateRoute.spec.tsx` is owned by `jwt-auth-spec.md` (Task 13) and referenced here because every protected route in this spec depends on it.
+- Dashboard reads from `profileApi` (profile-spec), `recommendationApi` (recommendations-spec), and `practiceLogApi` (practice-log-spec). Failures in those layers manifest here as missing card data, not error toasts (silent failure per the error-handling spec's Out of Scope).
 
 ## Current State
 

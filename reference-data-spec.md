@@ -88,16 +88,22 @@ All public, no auth required.
 - `server/src/main/java/com/yogapath/model/YogaStyle.java`
 - `server/src/main/java/com/yogapath/repository/YogaStyleRepository.java`
 
+**Verify:** No dedicated test; indirectly covered by `(cd server && ./mvnw test -Dtest=YogaStyleServiceTest)`.
+
 **2. Limitation Model & Repository**
 **What:** Limitation entity with name/description/notes and repository with alphabetical ordering query.
 **Files:**
 - `server/src/main/java/com/yogapath/model/Limitation.java`
 - `server/src/main/java/com/yogapath/repository/LimitationRepository.java`
 
+**Verify:** No dedicated test; indirectly covered by `(cd server && ./mvnw test -Dtest=LimitationServiceTest)`.
+
 **3. Data Seeder**
 **What:** CommandLineRunner that seeds yoga styles (7 with boolean flags) and limitations (16 with descriptions and practice notes) on startup if tables are empty.
 **Files:**
 - `server/src/main/java/com/yogapath/config/DataLoader.java`
+
+**Verify:** No tests cover this task yet.
 
 **4. YogaStyle Controller & Service**
 **What:** Public GET endpoint returning all yoga styles.
@@ -105,11 +111,15 @@ All public, no auth required.
 - `server/src/main/java/com/yogapath/controller/YogaStyleController.java`
 - `server/src/main/java/com/yogapath/service/YogaStyleService.java`
 
+**Verify:** `(cd server && ./mvnw test -Dtest=YogaStyleServiceTest,YogaStyleControllerTest)`
+
 **5. Limitation Controller & Service**
 **What:** Public GET endpoint returning all limitations sorted by name.
 **Files:**
 - `server/src/main/java/com/yogapath/controller/LimitationController.java`
 - `server/src/main/java/com/yogapath/service/LimitationService.java`
+
+**Verify:** `(cd server && ./mvnw test -Dtest=LimitationServiceTest,LimitationControllerTest)`
 
 ### Client
 
@@ -118,15 +128,57 @@ All public, no auth required.
 **Files:**
 - `client/src/types/reference.types.ts`
 
+**Verify:** No tests — type-only, intentionally not covered.
+
 **7. Reference API**
 **What:** Axios calls for fetching yoga styles and limitations.
 **Files:**
 - `client/src/api/referenceApi.ts`
 
+**Verify:** `(cd client && npx jest src/api/__tests__/referenceApi.spec.ts)`
+
 **8. Limitations Modal**
 **What:** Modal displaying all limitations in a table (name, description, notes) with loading/error states, escape key and click-outside to close.
 **Files:**
 - `client/src/components/common/LimitationsModal.tsx`
+
+**Verify:** `(cd client && npx jest src/components/common/__tests__/LimitationsModal.spec.tsx)`
+
+## Validation
+
+End-to-end verification that yoga-style and limitation reference data is served, sorted, and rendered correctly after all tasks are complete.
+
+### Automated checks
+
+- **Server full suite:** `(cd server && ./mvnw test)`
+- **Server reference-specific:**
+  - `(cd server && ./mvnw test -Dtest=YogaStyleServiceTest,YogaStyleControllerTest)` — listing yoga styles, ordering.
+  - `(cd server && ./mvnw test -Dtest=LimitationServiceTest,LimitationControllerTest)` — listing limitations, alphabetical sort.
+- **Client full suite:** `(cd client && npm test)`
+- **Client reference-specific:**
+  - `npx jest src/api/__tests__/referenceApi.spec.ts` — yoga-styles and limitations fetch shapes.
+  - `npx jest src/components/common/__tests__/LimitationsModal.spec.tsx` — open / close (Esc + click-outside), table rendering, loading and error states.
+
+### Manual checks (UI)
+
+1. **Limitations modal opens:** From a page that exposes the modal, click the trigger → modal opens, fetches `/api/limitations`, renders 16 rows alphabetically (Asthma → Vertigo).
+2. **Each row shows three columns:** name, description, practice notes.
+3. **Close on Esc:** With modal open, press Escape → modal closes; underlying page returns focus.
+4. **Close on backdrop click:** Click outside the modal panel → modal closes.
+5. **Loading state:** Throttle the network in DevTools → loading indicator shows before the table renders.
+6. **Error state:** Stop the backend, open the modal → error message renders inside the modal (not the global `<ErrorMessage />`).
+7. **Yoga styles seed:** With empty `yoga_styles`, restart the server → DataLoader inserts the 7 styles per the seed table; `GET /api/yoga-styles` returns them.
+8. **Limitations seed:** With empty `limitations`, restart the server → DataLoader inserts the 16 limitations.
+9. **Public endpoints (no auth):** From an incognito session, `curl http://localhost:8080/api/yoga-styles` and `/api/limitations` succeed without an Authorization header.
+
+### Known gap (per spec — Current State)
+
+- `YogaStyleService` calls `findAll()` instead of `findAllByOrderBySortOrderAsc()`, so style ordering may not be deterministic. The repository method exists; the service hasn't been updated. Manual check #7 may surface this — styles arriving in an unexpected order is a real bug, not a test artifact.
+
+### Cross-feature dependencies
+
+- Yoga styles seed feeds the matching algorithm in `recommendations-spec.md`.
+- `referenceApi.spec.ts` is shared with `profile-spec.md` (goals fetch lives in the same client API file).
 
 ## Current State
 
